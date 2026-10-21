@@ -1,0 +1,277 @@
+{
+  "info": {
+    "_postman_id": "68be13af-8f0e-4f75-897a-1169753abc51",
+    "name": "Smart Restaurant Backend",
+    "description": "Real MongoDB-backed API workflows. Run requests in order; external payment, MQTT and AI providers require credentials in the server .env.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "managerEmail", "value": "manager@example.com" },
+    { "key": "managerPassword", "value": "ChangeThisPassword123!" },
+    { "key": "restaurantName", "value": "Postman Test Restaurant" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "restaurantId", "value": "" },
+    { "key": "tableId", "value": "" },
+    { "key": "tableToken", "value": "" },
+    { "key": "categoryId", "value": "" },
+    { "key": "menuItemId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "waiterId", "value": "" },
+    { "key": "serviceRequestId", "value": "" },
+    { "key": "deviceId", "value": "ESP32-POSTMAN-001" },
+    { "key": "razorpayOrderId", "value": "" },
+    { "key": "razorpayPaymentId", "value": "" },
+    { "key": "razorpaySignature", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "Liveness", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "Readiness (requires Atlas)", "request": { "method": "GET", "url": "{{baseUrl}}/health/ready" } }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register manager and restaurant (run once)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) {",
+            "  const data = pm.response.json().data;",
+            "  pm.collectionVariables.set('accessToken', data.accessToken);",
+            "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+            "  pm.collectionVariables.set('restaurantId', data.user.restaurantId);",
+            "}"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Restaurant Manager\",\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\",\n  \"restaurantName\": \"{{restaurantName}}\"\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 200) {",
+            "  const data = pm.response.json().data;",
+            "  pm.collectionVariables.set('accessToken', data.accessToken);",
+            "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+            "  pm.collectionVariables.set('restaurantId', data.user.restaurantId);",
+            "}"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Current user",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "Refresh tokens",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 200) {",
+            "  const data = pm.response.json().data;",
+            "  pm.collectionVariables.set('accessToken', data.accessToken);",
+            "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+            "}"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+            "url": "{{baseUrl}}/auth/refresh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restaurant and tables",
+      "item": [
+        { "name": "Get restaurant", "request": { "method": "GET", "url": "{{baseUrl}}/restaurants/{{restaurantId}}" } },
+        {
+          "name": "Update restaurant",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"phone\": \"+1-555-0100\",\n  \"timezone\": \"America/New_York\"\n}" }, "url": "{{baseUrl}}/restaurants/{{restaurantId}}" }
+        },
+        {
+          "name": "Create table",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) {",
+            "  const data = pm.response.json().data;",
+            "  pm.collectionVariables.set('tableId', data._id);",
+            "  pm.collectionVariables.set('tableToken', data.qrToken);",
+            "}"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"number\": \"P-01\",\n  \"capacity\": 4,\n  \"zone\": \"Patio\"\n}" }, "url": "{{baseUrl}}/restaurants/{{restaurantId}}/tables" }
+        },
+        { "name": "List tables", "request": { "method": "GET", "url": "{{baseUrl}}/restaurants/{{restaurantId}}/tables?page=1&limit=25" } },
+        {
+          "name": "Table status (QR customer)",
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [{ "key": "X-Table-Token", "value": "{{tableToken}}" }], "url": "{{baseUrl}}/tables/{{tableId}}/status" }
+        },
+        {
+          "name": "Update table",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"zone\": \"Main dining room\"\n}" }, "url": "{{baseUrl}}/tables/{{tableId}}" }
+        },
+        {
+          "name": "Record occupancy",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"occupied\": true,\n  \"deviceId\": \"{{deviceId}}\",\n  \"confidence\": 0.94\n}" }, "url": "{{baseUrl}}/tables/{{tableId}}/occupancy" }
+        },
+        {
+          "name": "Regenerate table QR token (invalidates previous token)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 200) pm.collectionVariables.set('tableToken', pm.response.json().data.qrToken);"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "url": "{{baseUrl}}/tables/{{tableId}}/qr/regenerate" }
+        }
+      ]
+    },
+    {
+      "name": "Menu and orders",
+      "item": [
+        { "name": "Public restaurant menu", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/restaurants/{{restaurantId}}/menu" } },
+        {
+          "name": "Create menu category",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('categoryId', pm.response.json().data._id);"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Main course\",\n  \"description\": \"Prepared to order\",\n  \"sortOrder\": 1\n}" }, "url": "{{baseUrl}}/menu/categories" }
+        },
+        {
+          "name": "Create menu item",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('menuItemId', pm.response.json().data._id);"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"Garden pasta\",\n  \"description\": \"Seasonal vegetables and herbs\",\n  \"price\": 16.5,\n  \"available\": true,\n  \"allergens\": [\"gluten\"]\n}" }, "url": "{{baseUrl}}/menu/items" }
+        },
+        {
+          "name": "Update menu item",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"price\": 17.25\n}" }, "url": "{{baseUrl}}/menu/items/{{menuItemId}}" }
+        },
+        {
+          "name": "Get table cart",
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [{ "key": "X-Table-Token", "value": "{{tableToken}}" }], "url": "{{baseUrl}}/tables/{{tableId}}/cart" }
+        },
+        {
+          "name": "Add item to cart",
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Table-Token", "value": "{{tableToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"menuItemId\": \"{{menuItemId}}\",\n  \"quantity\": 2,\n  \"notes\": \"No extra salt\"\n}" }, "url": "{{baseUrl}}/tables/{{tableId}}/cart/items" }
+        },
+        {
+          "name": "Submit table order",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('orderId', pm.response.json().data._id);"
+          ], "type": "text/javascript" } }],
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Table-Token", "value": "{{tableToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Please serve with water\"\n}" }, "url": "{{baseUrl}}/tables/{{tableId}}/orders" }
+        },
+        { "name": "Get order (QR customer)", "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [{ "key": "X-Table-Token", "value": "{{tableToken}}" }], "url": "{{baseUrl}}/orders/{{orderId}}" } },
+        {
+          "name": "Update order status",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" }, "url": "{{baseUrl}}/orders/{{orderId}}/status" }
+        }
+      ]
+    },
+    {
+      "name": "Waiters and service requests",
+      "item": [
+        {
+          "name": "Create waiter",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('waiterId', pm.response.json().data.id);"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Patio Waiter\",\n  \"email\": \"waiter-{{$timestamp}}@example.com\",\n  \"password\": \"WaiterPassword123!\"\n}" }, "url": "{{baseUrl}}/restaurants/{{restaurantId}}/waiters" }
+        },
+        { "name": "List waiters", "request": { "method": "GET", "url": "{{baseUrl}}/restaurants/{{restaurantId}}/waiters" } },
+        {
+          "name": "Assign waiter to table",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"tableId\": \"{{tableId}}\"\n}" }, "url": "{{baseUrl}}/waiters/{{waiterId}}/assignments" }
+        },
+        {
+          "name": "Create call-waiter request",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('serviceRequestId', pm.response.json().data._id);"
+          ], "type": "text/javascript" } }],
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Table-Token", "value": "{{tableToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"type\": \"call_waiter\",\n  \"message\": \"Could we get some water?\"\n}" }, "url": "{{baseUrl}}/tables/{{tableId}}/service-requests" }
+        },
+        { "name": "List service requests", "request": { "method": "GET", "url": "{{baseUrl}}/service-requests?page=1&limit=25&status=open" } },
+        { "name": "List waiter's requests", "request": { "method": "GET", "url": "{{baseUrl}}/waiters/{{waiterId}}/requests" } },
+        { "name": "Acknowledge request", "request": { "method": "PATCH", "url": "{{baseUrl}}/service-requests/{{serviceRequestId}}/acknowledge" } },
+        { "name": "Complete request", "request": { "method": "PATCH", "url": "{{baseUrl}}/service-requests/{{serviceRequestId}}/complete" } }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Create Razorpay payment order (requires Razorpay keys)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "if (pm.response.code === 201) pm.collectionVariables.set('razorpayOrderId', pm.response.json().data.razorpayOrderId);"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "POST", "url": "{{baseUrl}}/orders/{{orderId}}/payment/order" }
+        },
+        {
+          "name": "Verify Razorpay payment (requires a real checkout result)",
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Table-Token", "value": "{{tableToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"razorpay_order_id\": \"{{razorpayOrderId}}\",\n  \"razorpay_payment_id\": \"{{razorpayPaymentId}}\",\n  \"razorpay_signature\": \"{{razorpaySignature}}\"\n}" }, "url": "{{baseUrl}}/payments/verify" }
+        },
+        { "name": "List order payments", "request": { "auth": { "type": "noauth" }, "method": "GET", "header": [{ "key": "X-Table-Token", "value": "{{tableToken}}" }], "url": "{{baseUrl}}/orders/{{orderId}}/payment" } },
+        {
+          "name": "Webhook signature check (use a real Razorpay webhook delivery)",
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-Razorpay-Signature", "value": "{{razorpaySignature}}" }], "body": { "mode": "raw", "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": { \"payment\": { \"entity\": { \"order_id\": \"{{razorpayOrderId}}\", \"id\": \"{{razorpayPaymentId}}\" } } }\n}" }, "url": "{{baseUrl}}/payments/webhook" }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard, analytics and AI",
+      "item": [
+        { "name": "Dashboard overview", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/overview" } },
+        { "name": "Live tables", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/tables/live" } },
+        { "name": "Response-time analytics", "request": { "method": "GET", "url": "{{baseUrl}}/analytics/response-times" } },
+        { "name": "Occupancy analytics", "request": { "method": "GET", "url": "{{baseUrl}}/analytics/occupancy" } },
+        { "name": "Order analytics", "request": { "method": "GET", "url": "{{baseUrl}}/analytics/orders" } },
+        { "name": "Peak hours analytics", "request": { "method": "GET", "url": "{{baseUrl}}/analytics/peak-hours" } },
+        {
+          "name": "Ask analytics question (requires AI_API_KEY)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"question\": \"Which tables generated the most service requests this week?\"\n}" }, "url": "{{baseUrl}}/ai/ask" }
+        },
+        { "name": "Saved AI insights", "request": { "method": "GET", "url": "{{baseUrl}}/ai/insights" } }
+      ]
+    },
+    {
+      "name": "IoT devices",
+      "item": [
+        {
+          "name": "Register device",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"deviceId\": \"{{deviceId}}\",\n  \"tableId\": \"{{tableId}}\",\n  \"type\": \"esp32\"\n}" }, "url": "{{baseUrl}}/devices/register" }
+        },
+        { "name": "List devices", "request": { "method": "GET", "url": "{{baseUrl}}/devices?page=1&limit=25" } },
+        { "name": "Get device", "request": { "method": "GET", "url": "{{baseUrl}}/devices/{{deviceId}}" } },
+        {
+          "name": "Publish device command (requires connected MQTT broker)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"command\": \"display\",\n  \"payload\": { \"text\": \"Welcome\" }\n}" }, "url": "{{baseUrl}}/devices/{{deviceId}}/command" }
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "item": [
+        {
+          "name": "Logout (invalidates active access and refresh tokens)",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+        }
+      ]
+    }
+  ]
+}
